@@ -1,0 +1,36 @@
+/*
+ * SPDX-License-Identifier: MIT
+ */
+#ifndef WEACT_LA2_CHIP_H
+#define WEACT_LA2_CHIP_H
+
+#include <stdint.h>
+
+struct ClockProfile {
+  uint8_t pll_multiplier_code;
+  uint8_t core_prescaler_code;
+  uint8_t bus_prescaler_code;
+};
+
+enum NextBoot : uint32_t {
+  kBootBootloader = 0x69617021u,
+  kBootSlot0 = 0x736C7400u,
+  kBootSlot1 = 0x736C7401u,
+  kBootSlot2 = 0x736C7402u,
+};
+
+void set_up_board_power(void);
+void reset_clocks(void);
+void apply_clock_profile(const struct ClockProfile* profile);
+
+void start_ticks(void);
+uint32_t ticks(void);
+void wait_ticks(uint32_t count);
+
+void start_watchdog(void);
+void feed_watchdog(void);
+
+void request_after_reset(enum NextBoot next);
+[[noreturn]] void restart_into(enum NextBoot next);
+
+#endif

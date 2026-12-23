@@ -1,0 +1,116 @@
+/*
+ * SPDX-License-Identifier: MIT
+ */
+#include "stream.h"
+
+#include "chip.h"
+#include "registers.h"
+#include "usb_link.h"
+
+enum : uint32_t { kPacketBytes = 1024u, kMostPacketsPerBlock = 60u };
+
+static struct {
+  struct StreamSettings settings;
+  uint32_t block_bytes;
+  uint32_t ring_blocks;
+  uint32_t ring_index;
+  uint32_t usb_resets;
+  uint32_t last_poll;
+  bool sampling_ended;
+  bool end_marker_queued;
+  struct StreamCounters counters;
+} state;
+
+static void begin_sampler(void) {
+  state.settings.packets_per_block = SAMPLER_BLOCK_BYTES / kPacketBytes;
+  state.block_bytes = SAMPLER_BLOCK_BYTES;
+  state.ring_blocks = SAMPLER_RING_BLOCKS;
+  sampler_start(&state.settings.sampler, STREAM_RING_ADDRESS);
+}
+
+static bool block_is_ready(void) {
+  return state.settings.source != kSourceSampler || state.counters.blocks_queued != state.counters.blocks_sampled;
+}
+
+static bool sampler_is_about_to_overwrite(void) {
+  state.counters.blocks_sampled += sampler_collect_finished_blocks();
+  const uint32_t waiting = state.counters.blocks_sampled - state.counters.blocks_sent;
+  if (waiting > state.counters.most_blocks_waiting) state.counters.most_blocks_waiting = waiting;
+  return waiting >= state.ring_blocks - 1;
+}
+
+static void fill_ring(void) {
+  for (uint32_t block = 0; block < state.ring_blocks; ++block) {
+    for (uint32_t word = 0; word < state.block_bytes / 4; ++word) {
+      REG32(STREAM_RING_ADDRESS + block * state.block_bytes + 4 * word) = (block << 16) | word;
+    }
+  }
+}
+
+static void queue_block(void) {
+  const uint32_t address = STREAM_RING_ADDRESS + state.ring_index * state.block_bytes;
+  if (state.settings.source == kSourceNumbered) REG32(address) = state.counters.blocks_queued;
+  usb()->queue_stream_block(address, state.block_bytes);
+  ++state.counters.blocks_queued;
+  state.ring_index = state.ring_index + 1 == state.ring_blocks ? 0 : state.ring_index + 1;
+}
+
+bool stream_start(const struct StreamSettings* settings) {
+  if (settings->packets_per_block == 0 || settings->packets_per_block > kMostPacketsPerBlock) return false;
+  stream_stop();
+  const uint32_t block_bytes = settings->packets_per_block * kPacketBytes;
+  state = (typeof(state)){.settings = *settings,
+                          .block_bytes = block_bytes,
+                          .ring_blocks = STREAM_RING_BYTES / block_bytes,
+                          .usb_resets = usb_stream_resets()};
+  if (settings->source == kSourceSampler) {
+    begin_sampler();
+  } else {
+    fill_ring();
+  }
+  state.last_poll = ticks();
+  return true;
+}
+
+void stream_stop(void) {
+  if (state.settings.source == kSourceOff) return;
+  state.settings.source = kSourceOff;
+  sampler_stop();
+  usb()->clear_stream();
+}
+
+void stream_pump(void) {
+  if (state.settings.source == kSourceOff) return;
+  const uint32_t now = ticks();
+  if (now - state.last_poll > state.counters.longest_poll_ticks) {
+    state.counters.longest_poll_ticks = now - state.last_poll;
+  }
+  state.last_poll = now;
+  if (usb_stream_resets() != state.usb_resets) {
+    state.settings.source = kSourceOff;
+    sampler_stop();
+    return;
+  }
+
+  state.counters.blocks_sent = usb()->stream_blocks_finished();
+  if (state.counters.blocks_sent == state.counters.blocks_queued && state.counters.blocks_queued != 0) {
+    ++state.counters.times_all_chains_idle;
+  }
+  if (state.settings.source == kSourceSampler && !state.sampling_ended && sampler_is_about_to_overwrite()) {
+    sampler_stop();
+    state.counters.overflowed = 1;
+    state.sampling_ended = true;
+  }
+  while (block_is_ready() && state.counters.blocks_queued - state.counters.blocks_sent < USB_STREAM_BLOCKS_QUEUED) {
+    queue_block();
+  }
+  if (state.sampling_ended && !state.end_marker_queued &&
+      state.counters.blocks_sent == state.counters.blocks_sampled) {
+    state.end_marker_queued = true;
+    usb()->queue_stream_end();
+  }
+}
+
+bool stream_is_running(void) { return state.settings.source != kSourceOff; }
+
+const struct StreamCounters* stream_counters(void) { return &state.counters; }
