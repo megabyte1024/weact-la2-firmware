@@ -10,8 +10,8 @@
 #include "stream.h"
 #include "usb_link.h"
 
-[[noreturn]] void on_trap(void);
-[[noreturn]] void firmware_main(void);
+NO_RETURN void on_trap(void);
+NO_RETURN void firmware_main(void);
 
 void on_trap(void) { restart_into(kBootBootloader); }
 

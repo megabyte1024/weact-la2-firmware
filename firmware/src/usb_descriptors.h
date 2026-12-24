@@ -6,7 +6,7 @@
 
 #include <stdint.h>
 
-enum UsbSpeed : uint8_t { kUsbFullSpeed, kUsbHighSpeed, kUsbSuperSpeed };
+enum UsbSpeed { kUsbFullSpeed, kUsbHighSpeed, kUsbSuperSpeed };
 
 uint32_t usb_find_descriptor(enum UsbSpeed speed, uint8_t type, uint8_t index, const uint8_t** descriptor);
 

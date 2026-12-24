@@ -109,7 +109,9 @@ int hammerStandardRequests(FirmwareLink& link, double seconds) {
         uint16_t index;
         uint16_t length;
     };
-    constexpr uint8_t deviceToHost = 0x80;
+    if (!link.connection().hasStandardRequests()) {
+        return fail("requests needs the WinUSB driver: it is not possible with WCH's driver");
+    }
     constexpr uint8_t getStatus = 0;
     constexpr uint8_t getDescriptor = 6;
     constexpr uint8_t getConfiguration = 8;
@@ -128,13 +130,13 @@ int hammerStandardRequests(FirmwareLink& link, double seconds) {
         for (size_t i = 0; i < requests.size(); ++i) {
             const auto& request = requests[i];
             std::vector<uint8_t> answer(request.length);
-            const int received = libusb_control_transfer(link.handle(), deviceToHost, request.code, request.value, request.index,
-                                                         answer.data(), request.length, timeoutMs);
-            answer.resize(static_cast<size_t>(std::max(received, 0)));
+            const size_t received =
+                link.connection().standardRequest(request.code, request.value, request.index, answer, timeoutMs).value_or(0);
+            answer.resize(received);
             if (received > 0 && firstAnswers[i].empty()) {
                 firstAnswers[i] = answer;
             }
-            failures[i] += received <= 0 || answer != firstAnswers[i] ? 1 : 0;
+            failures[i] += received == 0 || answer != firstAnswers[i] ? 1 : 0;
         }
         ++rounds;
     }

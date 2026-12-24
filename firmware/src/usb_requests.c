@@ -3,7 +3,9 @@
  */
 #include "usb_requests.h"
 
-enum : uint8_t { kRequestKind = 0x60, kRequestRecipient = 0x1F, kToEndpoint = 2 };
+#include <stddef.h>
+
+enum { kRequestKind = 0x60, kRequestRecipient = 0x1F, kToEndpoint = 2 };
 
 static uint16_t half_word(const uint8_t* bytes) { return (uint16_t)(bytes[0] | (bytes[1] << 8)); }
 
@@ -36,7 +38,7 @@ struct UsbAnswer usb_answer_request(const struct UsbRequest* request, enum UsbSp
     case kSetFeature:
       return without_data(!to_endpoint || (request->value == 0 && endpoints->set_halt((uint8_t)request->index)));
     case kGetDescriptor: {
-      const uint8_t* descriptor = nullptr;
+      const uint8_t* descriptor = NULL;
       const uint32_t bytes =
           usb_find_descriptor(speed, (uint8_t)(request->value >> 8), (uint8_t)request->value, &descriptor);
       return with_data(request, descriptor, bytes);

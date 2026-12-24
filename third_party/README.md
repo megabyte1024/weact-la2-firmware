@@ -7,7 +7,8 @@ BSD-style licenses, all collected in its `COPYING.NEWLIB`.
 ## Flash script
 
 `weact-la2-flash/la2_flash.py` writes an image to a slot of the analyzer. It is a separate program under
-GPL-3.0-or-later (text: `weact-la2-flash/LICENSE`), copied unchanged from the port of Black Magic Debug to this analyzer.
+GPL-3.0-or-later (text: `weact-la2-flash/LICENSE`), copied from the port of Black Magic Debug to this analyzer, with support
+for Windows added.
 Its bootloader protocol was taken from WeAct Studio's
 [upgrade tool](https://github.com/WeActStudio/CH32H417_LogicAnalyzer_Upgrade), Copyright (C) 2026 WeAct Studio.
 

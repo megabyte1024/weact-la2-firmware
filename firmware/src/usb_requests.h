@@ -4,11 +4,12 @@
 #ifndef WEACT_LA2_USB_REQUESTS_H
 #define WEACT_LA2_USB_REQUESTS_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "usb_descriptors.h"
 
-enum : uint8_t {
+enum {
   kGetStatus = 0,
   kClearFeature = 1,
   kSetFeature = 3,

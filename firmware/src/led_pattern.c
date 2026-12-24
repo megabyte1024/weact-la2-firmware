@@ -3,7 +3,7 @@
  */
 #include "led_pattern.h"
 
-enum : uint32_t { kInputs = 16u, kMostLight = 200u };
+enum { kInputs = 16u, kMostLight = 200u };
 
 struct LedColor led_color_of_inputs(uint32_t inputs) {
   static const struct {
@@ -12,7 +12,7 @@ struct LedColor led_color_of_inputs(uint32_t inputs) {
   } hues[] = {{128, 0}, {128, 48}, {128, 96}, {112, 128}, {64, 128}, {16, 128}};
   static const struct LedColor all_low = {.red = 50, .green = 50, .blue = 0};
 
-  uint32_t parts[3] = {};
+  uint32_t parts[3] = {0};
   for (uint32_t input = 0; input < kInputs; ++input) {
     if ((inputs & (1u << input)) == 0) continue;
     parts[input % 3] += hues[input / 3].main;

@@ -40,7 +40,7 @@ not work with it.
 - USB 2.0 needs High Speed (480 Mbit/s). A port or hub that offers only Full Speed is not enough.
 - 400 MHz is close to the limit of the hardware. It works on the analyzer it was tested with; another one may not reach it.
 - The button has no function while the firmware runs.
-- Tested on Linux only, and in slots 0 and 2 only.
+- Tested in slots 0 and 2 only.
 
 ## Compatibility
 
@@ -71,17 +71,49 @@ the device list, project firmware has "(open firmware)" after the name.
 
 ## Prerequisites
 
-- CMake 3.30 or newer and Ninja. KDE neon's own CMake is new enough; Ubuntu 24.04's own `cmake` package (3.28) is not,
-  there install a newer one, for example with `sudo snap install cmake --classic`
-- Git, to clone the repository
-- Firmware: xPack GNU RISC-V Embedded GCC (built and tested with 15.2.0), its `bin` folder on `PATH`
-- Command-line tool: GCC 13 or newer and libusb-1.0, on Debian-based distributions:
+Linux and Windows:
 
-  ```sh
-  sudo apt install build-essential git ninja-build pkg-config libusb-1.0-0-dev
+- CMake 3.30 or newer
+- Ninja, for the firmware (on Linux also for the command-line tool)
+- Git, to clone the repository
+- Firmware: xPack GNU RISC-V Embedded GCC (built and tested with 15.2.0), see "Firmware" below
+- Command-line tool: a C++23 compiler and libusb-1.0, see below
+
+### Linux
+
+GCC 13 or newer. On Debian-based distributions:
+
+```sh
+sudo apt install build-essential git ninja-build pkg-config libusb-1.0-0-dev
+```
+
+KDE neon's own CMake is new enough; Ubuntu 24.04's own `cmake` package (3.28) is not, there install a newer one, for
+example with `sudo snap install cmake --classic`.
+
+### Windows
+
+CMake, Ninja and Git, for example with winget (then open a new terminal):
+
+```bat
+winget install Kitware.CMake
+winget install Ninja-build.Ninja
+winget install Git.Git
+```
+
+Only for the command-line tool:
+
+- Visual Studio 2022 or newer, or its Build Tools, with the "Desktop development with C++" workload
+- libusb from vcpkg, here installed into `C:\vcpkg`:
+
+  ```bat
+  git clone https://github.com/microsoft/vcpkg.git C:\vcpkg
+  C:\vcpkg\bootstrap-vcpkg.bat
+  C:\vcpkg\vcpkg install libusb:x64-windows
   ```
 
 ## How to compile
+
+The commands for Windows are the same in Command Prompt and PowerShell; the quotes are needed in PowerShell.
 
 ```sh
 git clone https://github.com/megabyte1024/weact-la2-firmware.git
@@ -90,12 +122,21 @@ cd weact-la2-firmware
 
 ### Firmware
 
-The compiler is the [xPack GNU RISC-V Embedded GCC](https://xpack-dev-tools.github.io/riscv-none-elf-gcc-xpack/).
-Unpack it in any folder and add its `bin` folder to your `PATH`. Instead of `PATH`, the environment variable
-`RISCV_TOOLCHAIN` can name the unpacked folder.
+The compiler is the [xPack GNU RISC-V Embedded GCC](https://xpack-dev-tools.github.io/riscv-none-elf-gcc-xpack/)
+(`riscv-none-elf-gcc`; the xPack for ARM, `arm-none-eabi-gcc`, does not work). Unpack it in any folder and add its `bin`
+folder to your `PATH`. Instead of `PATH`, the environment variable `RISCV_TOOLCHAIN` can name the unpacked folder.
+
+Linux:
 
 ```sh
 cmake -S firmware -B build-firmware -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build-firmware
+```
+
+Windows:
+
+```bat
+cmake -S firmware -B build-firmware -G Ninja "-DCMAKE_TOOLCHAIN_FILE=toolchain.cmake" "-DCMAKE_BUILD_TYPE=Release"
 cmake --build build-firmware
 ```
 
@@ -111,14 +152,24 @@ The build makes the file to install:
 
 The tool is optional. It starts another slot of the analyzer without its button.
 
+Linux:
+
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
+Windows:
+
+```bat
+cmake -S . -B build "-DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake" "-DCMAKE_CONFIGURATION_TYPES=Release"
+cmake --build build --config Release
+```
+
 #### Result
 
-- `build/la2_tool`: the command-line tool.
+- Linux: `build/la2_tool`, the command-line tool.
+- Windows: `build\Release\la2_tool.exe`, with `libusb-1.0.dll` beside it. Keep the two files together.
 
 ## Install
 
@@ -131,11 +182,25 @@ cmake --build build
   sudo apt install python3-usb python3-serial
   ```
 
-- Other systems: WeAct's firmware upgrade tool,
+- Windows: the same script, with Python 3 and its packages. In the commands below write `python` instead of `python3`.
+
+  ```bat
+  python -m pip install pyusb pyserial libusb-package
+  ```
+
+- Instead of the script: WeAct's firmware upgrade tool,
   [CH32H417_LogicAnalyzer_Upgrade](https://github.com/WeActStudio/CH32H417_LogicAnalyzer_Upgrade/releases), or
   U3LogicAnalyzer (Help > FW Update). **Neither has been tried with this firmware yet.** With these, start the bootloader
   first (see "Start the bootloader with the button"), then write the image to the address of its slot (see "Before you
   start").
+
+### Windows drivers
+
+Script `la2_flash.py` and the command-line tool work with either of two drivers and find out by themselves which one
+Windows has chosen: WCH's own driver ("USB CH372/CH375" in Device Manager) or WinUSB. The bootloader needs no driver.
+
+bitoscope needs WinUSB. To install it: start [Zadig](https://zadig.akeo.ie/), choose Options > List All Devices, pick
+`LA2 own firmware` (USB ID 1A86 5537), select WinUSB and press Install Driver (or Replace Driver).
 
 ### Linux permissions
 
@@ -179,6 +244,8 @@ The applications in the other slots are still in the analyzer. To start one from
 ```sh
 build/la2_tool restart 2
 ```
+
+On Windows the command is `build\Release\la2_tool restart 2`.
 
 `restart 1` starts slot 0, `restart 2` slot 1, `restart 3` slot 2 and `restart 0` the bootloader.
 

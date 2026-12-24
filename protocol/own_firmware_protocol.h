@@ -9,7 +9,7 @@
 #define LA2_USB_MANUFACTURER "bitoscope"
 #define LA2_USB_PRODUCT "LA2 own firmware"
 
-enum Command : uint8_t {
+enum Command {
   kCommandInfo = 0x01,
   kCommandSetClock = 0x02,
   kCommandStartStream = 0x03,
@@ -22,10 +22,10 @@ enum Command : uint8_t {
   kCommandRestart = 0xAE,
 };
 
-enum CommandResult : uint8_t { kResultDone = 0, kResultBadCommand = 1, kResultBadArgument = 2 };
+enum CommandResult { kResultDone = 0, kResultBadCommand = 1, kResultBadArgument = 2 };
 
-enum StreamSource : uint8_t { kSourceOff = 0, kSourceConstant = 1, kSourceNumbered = 2, kSourceSampler = 3 };
+enum StreamSource { kSourceOff = 0, kSourceConstant = 1, kSourceNumbered = 2, kSourceSampler = 3 };
 
-enum : uint32_t { kCommandHeaderBytes = 4, kOverflowedCounter = 7 };
+enum { kCommandHeaderBytes = 4, kOverflowedCounter = 7 };
 
 #endif

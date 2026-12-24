@@ -4,6 +4,7 @@
 #ifndef WEACT_LA2_LED_H
 #define WEACT_LA2_LED_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define LED_BRIGHTEST_PERCENT 100u

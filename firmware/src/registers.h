@@ -29,7 +29,7 @@
 #define SYSTICK_COMPARE_LOW REG32(0xE000F010u)
 #define SYSTICK_COMPARE_HIGH REG32(0xE000F014u)
 
-enum : uint32_t {
+enum {
   kPortA = 0x40010800u,
   kPortB = 0x40010C00u,
   kPortC = 0x40011000u,
@@ -54,7 +54,7 @@ enum : uint32_t {
 #define RCC_UHSIF_CLOCK REG32(0x40021030u)
 #define RCC_PLL_CONFIG2 REG32(0x40021034u)
 
-enum : uint32_t {
+enum {
   kHsiOn = 1u << 0,
   kHsiReady = 1u << 1,
   kHseOn = 1u << 16,
@@ -74,7 +74,6 @@ enum : uint32_t {
   kPipeOn = 1u << 22,
   kUtmiOn = 1u << 23,
   kPllSourceHse = 1u << 5,
-  kSystemPllGate = 1u << 31,
 
   kDma1Clock = 1u << 0,
   kUsb2Clock = 1u << 11,
@@ -83,8 +82,9 @@ enum : uint32_t {
   kTimer5Clock = 1u << 3,
   kPowerClock = 1u << 28,
   kDacClock = 1u << 29,
-  kSwpmiClock = 1u << 31,
 };
+static const uint32_t kSystemPllGate = 1u << 31;
+static const uint32_t kSwpmiClock = 1u << 31;
 
 static inline void memory_fence(void) {
   // WHY: "memory" stops the compiler from moving buffer accesses past the register writes that start DMA on them.

@@ -3,6 +3,8 @@
  */
 #include "commands.h"
 
+#include <stdalign.h>
+#include <stddef.h>
 #include <string.h>
 
 #include "chip.h"
@@ -14,7 +16,7 @@
 #include "usb3_device.h"
 #include "usb_link.h"
 
-enum : uint32_t { kFirmwareVersion = 7u, kReplyBytes = 512u, kMostWords = 100u };
+enum { kFirmwareVersion = 7u, kReplyBytes = 512u, kMostWords = 100u };
 
 struct Arguments {
   const uint8_t* data;
@@ -80,7 +82,7 @@ static enum CommandResult read_words(struct Arguments arguments, struct Reply* r
 static enum CommandResult write_word(struct Arguments arguments) {
   if (arguments.size < 8) return kResultBadArgument;
   const uint32_t address = word_at(arguments.data);
-  constexpr uint32_t flash_controller = 0x40022000u;
+  const uint32_t flash_controller = 0x40022000u;
   if (address % 4 != 0 || address < 0x20000000u || (address & ~0xFFFu) == flash_controller) return kResultBadArgument;
   REG32(address) = word_at(arguments.data + 4);
   return kResultDone;
@@ -122,7 +124,7 @@ void on_command(const uint8_t* command, uint32_t bytes) {
   static struct Reply reply;
   reply.size = kCommandHeaderBytes;
   const bool has_arguments = bytes > kCommandHeaderBytes;
-  const struct Arguments arguments = {has_arguments ? command + kCommandHeaderBytes : nullptr,
+  const struct Arguments arguments = {has_arguments ? command + kCommandHeaderBytes : NULL,
                                       has_arguments ? bytes - kCommandHeaderBytes : 0};
   enum CommandResult result = kResultDone;
   switch (command[0]) {

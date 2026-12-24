@@ -4,6 +4,7 @@
 #ifndef WEACT_LA2_USB_CONTROLLER_H
 #define WEACT_LA2_USB_CONTROLLER_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define USB_COMMAND_BYTES 1024u

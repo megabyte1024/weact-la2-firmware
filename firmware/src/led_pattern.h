@@ -4,6 +4,7 @@
 #ifndef WEACT_LA2_LED_PATTERN_H
 #define WEACT_LA2_LED_PATTERN_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define LED_STEP_MILLISECONDS 20u

@@ -7,9 +7,9 @@
 #include "registers.h"
 #include "usb_link.h"
 
-enum : uint32_t { kPacketBytes = 1024u, kMostPacketsPerBlock = 60u };
+enum { kPacketBytes = 1024u, kMostPacketsPerBlock = 60u };
 
-static struct {
+static struct StreamState {
   struct StreamSettings settings;
   uint32_t block_bytes;
   uint32_t ring_blocks;
@@ -59,10 +59,10 @@ bool stream_start(const struct StreamSettings* settings) {
   if (settings->packets_per_block == 0 || settings->packets_per_block > kMostPacketsPerBlock) return false;
   stream_stop();
   const uint32_t block_bytes = settings->packets_per_block * kPacketBytes;
-  state = (typeof(state)){.settings = *settings,
-                          .block_bytes = block_bytes,
-                          .ring_blocks = STREAM_RING_BYTES / block_bytes,
-                          .usb_resets = usb_stream_resets()};
+  state = (struct StreamState){.settings = *settings,
+                               .block_bytes = block_bytes,
+                               .ring_blocks = STREAM_RING_BYTES / block_bytes,
+                               .usb_resets = usb_stream_resets()};
   if (settings->source == kSourceSampler) {
     begin_sampler();
   } else {

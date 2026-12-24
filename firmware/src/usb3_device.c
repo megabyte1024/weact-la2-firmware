@@ -3,6 +3,7 @@
  */
 #include "usb3_device.h"
 
+#include <stdalign.h>
 #include <string.h>
 
 #include "chip.h"
@@ -37,7 +38,7 @@
 #define PHY_ADDRESS REG32(USB3_ADDRESS(0x1F8u))
 #define PHY_DATA REG32(USB3_ADDRESS(0x1FCu))
 
-enum Endpoint : uint32_t {
+enum Endpoint {
   kNoEndpoint = 0,
   kCommandIn = USB3_ADDRESS(0xC0u),
   kCommandOut = USB3_ADDRESS(0xD0u),
@@ -49,7 +50,7 @@ enum Endpoint : uint32_t {
 #define EP_PACKETS(endpoint) REG8((endpoint) + 0x8u)
 #define EP_ADDRESS(endpoint) REG32((endpoint) + 0xCu)
 
-enum : uint32_t {
+enum {
   kReceiverEqualizer = 1u << 6,
   kDeemphasis = 3u << 8,
   kPhyReset = 1u << 3,
@@ -62,7 +63,6 @@ enum : uint32_t {
   kGoReceiverDetect = 1u << 7,
   kHotReset = 1u << 16,
 
-  kLinkStateChanged = 1u << 31,
   kLinkPacketTimeout = 1u << 23,
   kSendLinkPacket = 1u << 22,
   kLinkPacketArrived = 1u << 21,
@@ -97,15 +97,16 @@ enum : uint32_t {
   kHalt = 1u << 7,
   kReleaseChainEvent = 1u << 6,
 };
+static const uint32_t kLinkStateChanged = 1u << 31;
 
-enum : uint32_t { kPacketBytes = 1024u };
+enum { kPacketBytes = 1024u };
 
 static alignas(16) uint8_t ep0_buffer[kEp0PacketBytes];
 static alignas(16) uint8_t command_buffer[kPacketBytes];
 static alignas(16) uint8_t command_copy[USB_COMMAND_BYTES];
 static alignas(16) uint8_t reply_buffer[kPacketBytes];
 
-static struct {
+static struct Usb3State {
   uint32_t ticks_per_microsecond;
   const uint8_t* ep0_data;
   uint32_t ep0_bytes_left;
@@ -132,8 +133,8 @@ static void write_phy(uint32_t phy_register, uint32_t value) {
 }
 
 static void set_low_power_receiver(bool low_power) {
-  constexpr uint32_t normal = 0x67C8u;
-  constexpr uint32_t receiver_powered = 1u << 9;
+  const uint32_t normal = 0x67C8u;
+  const uint32_t receiver_powered = 1u << 9;
   write_phy(0x12, low_power ? normal & ~receiver_powered : normal);
 }
 
@@ -204,13 +205,13 @@ static void send_link_packet(uint32_t word0, uint32_t word1) {
 }
 
 static void on_link_packet(void) {
-  constexpr uint32_t subtype_field = 0xFu << 5;
-  constexpr uint32_t port_configuration = 5u << 5;
-  constexpr uint32_t port_configuration_response = 6u << 5;
-  constexpr uint32_t u2_inactivity_timeout = 2u << 5;
-  constexpr uint32_t five_gigabit = 1u << 9;
-  constexpr uint32_t received_capability = 1u << 31;
-  constexpr uint32_t sent_capability = 1u << 30;
+  const uint32_t subtype_field = 0xFu << 5;
+  const uint32_t port_configuration = 5u << 5;
+  const uint32_t port_configuration_response = 6u << 5;
+  const uint32_t u2_inactivity_timeout = 2u << 5;
+  const uint32_t five_gigabit = 1u << 9;
+  const uint32_t received_capability = 1u << 31;
+  const uint32_t sent_capability = 1u << 30;
 
   const uint32_t packet = RECEIVED_LINK_PACKET;
   const uint32_t subtype = packet & subtype_field;
@@ -245,8 +246,8 @@ static void poll_link(void) {
     LINK_CONTROL |= kGoReceiverDetect;
   } else if ((events & kSendLinkPacket) != 0) {
     LINK_EVENTS = kSendLinkPacket;
-    constexpr uint32_t port_capability = (4u << 5) | (1u << 9);
-    constexpr uint32_t upstream_with_four_header_buffers = (2u << 16) | 4u;
+    const uint32_t port_capability = (4u << 5) | (1u << 9);
+    const uint32_t upstream_with_four_header_buffers = (2u << 16) | 4u;
     send_link_packet(port_capability, upstream_with_four_header_buffers);
   } else if ((events & kLinkPacketArrived) != 0) {
     LINK_EVENTS = kLinkPacketArrived;
@@ -379,7 +380,7 @@ static void on_transfer(uint32_t endpoint_number, bool in) {
 }
 
 void usb3_start(uint32_t bus_ticks_per_microsecond) {
-  state = (typeof(state)){.ticks_per_microsecond = bus_ticks_per_microsecond};
+  state = (struct Usb3State){.ticks_per_microsecond = bus_ticks_per_microsecond};
 
   RCC_CONTROL |= kUsbSsPllOn;
   while ((RCC_CONTROL & kUsbSsPllReady) == 0) {
@@ -390,7 +391,7 @@ void usb3_start(uint32_t bus_ticks_per_microsecond) {
   LINK_CONFIG = kReceiverEqualizer | kDeemphasis | kPhyReset;
   LINK_CONTROL = kPowerState2 | kGoDisabled;
   LINK_CONFIG = kReceiverEqualizer | kDeemphasis | kHardwareLinkStates | kLinkTimeouts;
-  constexpr uint16_t low_power_detection = 1u << 9;
+  const uint16_t low_power_detection = 1u << 9;
   LOW_POWER_CONTROL |= low_power_detection;
   LINK_CONFIG |= kReceiverTermination;
   U1_EXIT_CONFIG |= 1u << 9;

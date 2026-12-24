@@ -8,11 +8,11 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include <libusb.h>
-
 #include "own_firmware_protocol.h"
+#include "usb_connection.h"
 
 namespace la2 {
 
@@ -26,9 +26,7 @@ struct ClockSetting {
 class FirmwareLink {
    public:
     static std::expected<std::unique_ptr<FirmwareLink>, std::string> open();
-    ~FirmwareLink();
-    FirmwareLink(const FirmwareLink&) = delete;
-    FirmwareLink& operator=(const FirmwareLink&) = delete;
+    explicit FirmwareLink(std::unique_ptr<UsbConnection> connection) : connection_(std::move(connection)) {}
 
     std::expected<std::vector<uint32_t>, std::string> run(Command command, std::span<const uint8_t> arguments = {});
     std::expected<void, std::string> setClock(const ClockSetting& clock);
@@ -37,14 +35,10 @@ class FirmwareLink {
     std::expected<void, std::string> stopAndFlush();
     void restart(uint8_t target);
 
-    libusb_device_handle* handle() const { return handle_; }
-    libusb_context* context() const { return context_; }
+    UsbConnection& connection() const { return *connection_; }
 
    private:
-    FirmwareLink(libusb_context* context, libusb_device_handle* handle) : context_(context), handle_(handle) {}
-
-    libusb_context* context_;
-    libusb_device_handle* handle_;
+    std::unique_ptr<UsbConnection> connection_;
     uint8_t tag_ = 0;
 };
 

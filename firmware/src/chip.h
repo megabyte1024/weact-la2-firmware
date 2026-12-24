@@ -6,13 +6,19 @@
 
 #include <stdint.h>
 
+#ifdef __cplusplus
+#define NO_RETURN [[noreturn]]
+#else
+#define NO_RETURN _Noreturn
+#endif
+
 struct ClockProfile {
   uint8_t pll_multiplier_code;
   uint8_t core_prescaler_code;
   uint8_t bus_prescaler_code;
 };
 
-enum NextBoot : uint32_t {
+enum NextBoot {
   kBootBootloader = 0x69617021u,
   kBootSlot0 = 0x736C7400u,
   kBootSlot1 = 0x736C7401u,
@@ -31,6 +37,6 @@ void start_watchdog(void);
 void feed_watchdog(void);
 
 void request_after_reset(enum NextBoot next);
-[[noreturn]] void restart_into(enum NextBoot next);
+NO_RETURN void restart_into(enum NextBoot next);
 
 #endif

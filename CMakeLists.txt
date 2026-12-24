@@ -12,7 +12,11 @@ include(cmake/BitoscopeBuildJobs.cmake)
 include(cmake/BitoscopeOptimization.cmake)
 
 function(bitoscope_enable_warnings target)
-  target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4)
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
 endfunction()
 
 add_subdirectory(tools/la2_tool)

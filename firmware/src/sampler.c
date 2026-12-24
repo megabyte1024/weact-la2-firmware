@@ -3,9 +3,11 @@
  */
 #include "sampler.h"
 
+#include <stdalign.h>
+
 #include "registers.h"
 
-enum : uint32_t {
+enum {
   kLines = 2u,
   kBuffersPerLine = 8u,
   kSockets = kLines * kBuffersPerLine,
@@ -17,9 +19,9 @@ enum : uint32_t {
   kEightBits = 0x100063u,
 
   kSocketEventFirst = 1u << 0,
-  kSocketReady = 0x8C000000u,
   kSocketReload = 1u << 30,
 };
+static const uint32_t kSocketReady = 0x8C000000u;
 
 #define UHSIF(offset) REG32(0x40038000u + (offset))
 #define UHSIF_BUS_WIDTH UHSIF(0x04u)
@@ -49,7 +51,7 @@ struct Descriptor {
 
 static alignas(32) struct Descriptor descriptors[kSockets];
 
-static struct {
+static struct SamplerState {
   bool running;
   uint32_t ring_address;
   uint32_t next_block;
@@ -67,7 +69,7 @@ static const struct {
     {0x104, 0x80010402}, {0x108, 0x80010403}, {0x12C, 0xFFFFFFC1}, {0x24, 0x111100},
 };
 
-enum : uint32_t { kWaveformStates = 4u, kWaveformWords = 3u };
+enum { kWaveformStates = 4u, kWaveformWords = 3u };
 
 static const uint32_t waveform_states[kWaveformStates][kWaveformWords] = {
     {0x1E739A01, 0x00000100, 0x80000000},
@@ -76,7 +78,7 @@ static const uint32_t waveform_states[kWaveformStates][kWaveformWords] = {
     {0x1E739802, 0x20000100, 0x80000000},
 };
 
-enum PinMode : uint32_t { kPinOutput = 1, kPinFloating = 4, kPinPulled = 8 };
+enum PinMode { kPinOutput = 1, kPinFloating = 4, kPinPulled = 8 };
 
 static void set_pin(uint32_t port, uint32_t pin, enum PinMode mode) {
   const uint32_t shift = pin % 8 * 4;
@@ -142,7 +144,7 @@ static void reset_engine(void) {
 }
 
 void sampler_set_up_inputs(void) {
-  constexpr uint32_t ports_a_through_f = 0xFCu;
+  const uint32_t ports_a_through_f = 0xFCu;
   RCC_HB2_ENABLE |= ports_a_through_f;
   float_pins(kPortD, 10, 15);
   float_pins(kPortF, 0, 2);
@@ -161,7 +163,7 @@ void sampler_set_up_inputs(void) {
   pull_down(kPortE, 8);
   pull_down(kPortE, 9);
 
-  constexpr uint32_t engine_owns_pins = 1u << 7;
+  const uint32_t engine_owns_pins = 1u << 7;
   AFIO_CONFIG1 |= engine_owns_pins;
 }
 
@@ -176,9 +178,9 @@ uint32_t sampler_read_inputs(void) {
 
 void sampler_set_input_level(uint32_t tenths_of_volt) {
   RCC_HB1_ENABLE |= kDacClock;
-  constexpr uint32_t pin_5_analog = 0xFu << 20;
+  const uint32_t pin_5_analog = 0xFu << 20;
   PORT_CONFIG(kPortA, 5) &= ~pin_5_analog;
-  constexpr uint32_t second_channel_on = 1u << 16;
+  const uint32_t second_channel_on = 1u << 16;
   DAC_CONTROL = second_channel_on;
   DAC_CHANNEL2_DATA = 4095u - tenths_of_volt * 4095u / SAMPLER_HIGHEST_LEVEL;
 }
@@ -205,7 +207,7 @@ void sampler_start(const struct SamplerSettings* settings, uint32_t ring_address
   UHSIF_WAVEFORM_START = 0;
   UHSIF_WAVEFORM_STEPS = 0xAAAAu;
 
-  state = (typeof(state)){.running = true, .ring_address = ring_address};
+  state = (struct SamplerState){.running = true, .ring_address = ring_address};
   for (uint32_t line = 0; line < kLines; ++line) {
     for (uint32_t buffer = 0; buffer < kBuffersPerLine; ++buffer) {
       prepare_socket(line, buffer);

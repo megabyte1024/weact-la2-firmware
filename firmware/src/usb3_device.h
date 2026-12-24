@@ -4,6 +4,7 @@
 #ifndef WEACT_LA2_USB3_DEVICE_H
 #define WEACT_LA2_USB3_DEVICE_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "usb_controller.h"

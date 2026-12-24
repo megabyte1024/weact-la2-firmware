@@ -3,6 +3,7 @@
  */
 #include "usb2_device.h"
 
+#include <stdalign.h>
 #include <string.h>
 
 #include "registers.h"
@@ -31,14 +32,14 @@
 #define TRANSMIT_CONTROL(endpoint) REG8(USB2_ADDRESS(0x9Eu + 4u * (endpoint)))
 #define RECEIVE_CONTROL(endpoint) REG8(USB2_ADDRESS(0x9Fu + 4u * (endpoint)))
 
-enum : uint32_t {
+enum {
   kEp0PacketBytes = 64u,
   kPacketBytes = 512u,
   kCommandEndpoint = 1u,
   kStreamEndpoint = 2u,
 };
 
-enum : uint8_t {
+enum {
   kResetLink = 1u << 0,
   kResetEngine = 1u << 1,
   kPhyAwake = 1u << 3,
@@ -75,7 +76,7 @@ struct Block {
   uint32_t bytes;
 };
 
-static struct {
+static struct Usb2State {
   uint8_t configuration;
   const uint8_t* ep0_data;
   uint32_t ep0_bytes_left;
@@ -130,7 +131,7 @@ static void send_next_block(void) {
 }
 
 static void reset_endpoints(void) {
-  state = (typeof(state)){};
+  state = (struct Usb2State){0};
   DEVICE_ADDRESS = 0;
   TRANSMIT_ENABLE = (1u << 0) | (1u << kCommandEndpoint) | (1u << kStreamEndpoint);
   RECEIVE_ENABLE = (1u << 0) | (1u << kCommandEndpoint);

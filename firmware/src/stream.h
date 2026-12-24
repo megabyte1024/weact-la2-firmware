@@ -4,6 +4,7 @@
 #ifndef WEACT_LA2_STREAM_H
 #define WEACT_LA2_STREAM_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "own_firmware_protocol.h"

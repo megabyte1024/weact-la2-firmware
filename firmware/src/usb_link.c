@@ -7,14 +7,14 @@
 #include "usb2_device.h"
 #include "usb3_device.h"
 
-static struct {
+static struct LinkState {
   uint32_t ticks_per_microsecond;
   uint32_t usb3_last_up;
   bool on_usb2;
 } state;
 
 void usb_start(uint32_t bus_ticks_per_microsecond) {
-  state = (typeof(state)){.ticks_per_microsecond = bus_ticks_per_microsecond, .usb3_last_up = ticks()};
+  state = (struct LinkState){.ticks_per_microsecond = bus_ticks_per_microsecond, .usb3_last_up = ticks()};
   usb3_start(bus_ticks_per_microsecond);
 }
 

@@ -4,13 +4,14 @@
 #ifndef WEACT_LA2_SAMPLER_H
 #define WEACT_LA2_SAMPLER_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define SAMPLER_BLOCK_BYTES 0x4000u
 #define SAMPLER_RING_BLOCKS 28u
 #define SAMPLER_HIGHEST_LEVEL 33u
 
-enum SamplerClock : uint8_t { kClockSystem = 0, kClockPll = 1, kClockUsbHsPll480 = 2, kClockEthPll500 = 3 };
+enum SamplerClock { kClockSystem = 0, kClockPll = 1, kClockUsbHsPll480 = 2, kClockEthPll500 = 3 };
 
 struct SamplerSettings {
   bool sixteen_channels;

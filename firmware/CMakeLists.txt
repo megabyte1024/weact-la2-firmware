@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.30...4.4)
 project(weact_la2_own_firmware LANGUAGES C ASM)
 
-set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
@@ -33,8 +33,9 @@ add_executable(own_firmware
 )
 set_target_properties(own_firmware PROPERTIES SUFFIX .elf LINK_DEPENDS ${linker_script})
 target_include_directories(own_firmware PRIVATE ../protocol)
+# WHY: -fshort-enums: C17 cannot name the type of an enum; without it the enums in structs take 4 bytes instead of 1.
 target_compile_options(own_firmware PRIVATE ${target_flags} -O2 -ffunction-sections -fdata-sections -ffreestanding
-    -Wall -Wextra -Wpedantic -Werror)
+    -fshort-enums -Wall -Wextra -Wpedantic -Werror)
 target_link_options(own_firmware PRIVATE ${target_flags} -nostartfiles -nostdlib -Wl,--gc-sections
     -Wl,--fatal-warnings -Wl,--no-warn-rwx-segments
     -Wl,--defsym=firmware_slot=${WEACT_LA2_SLOT} -T ${linker_script})

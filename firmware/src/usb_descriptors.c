@@ -5,7 +5,7 @@
 
 #include "own_firmware_protocol.h"
 
-enum : uint8_t {
+enum {
   kDeviceType = 1,
   kConfigurationType = 2,
   kStringType = 3,
