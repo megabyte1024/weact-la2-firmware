@@ -26,7 +26,8 @@ struct StreamCounters {
   uint32_t longest_poll_ticks;
   uint32_t blocks_sampled;
   uint32_t most_blocks_waiting;
-  uint32_t overflowed;
+  enum StreamEnd end_reason;
+  uint32_t most_ticks_late;
 };
 
 bool stream_start(const struct StreamSettings* settings);

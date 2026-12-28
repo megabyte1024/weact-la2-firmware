@@ -74,7 +74,6 @@ std::expected<libusb_device_handle*, std::string> openAmong(std::span<libusb_dev
     return handle;
 }
 
-// WHY: Without WinUSB's RAW_IO the pauses between transfers leave too little speed for 400 MB/s.
 bool setRawIo([[maybe_unused]] libusb_device_handle* handle, [[maybe_unused]] uint8_t endpoint,
               [[maybe_unused]] bool on, [[maybe_unused]] std::size_t transferBytes) {
 #if defined(_WIN32) && LIBUSB_API_VERSION >= 0x0100010C

@@ -3,6 +3,7 @@
  */
 #include "stream.h"
 
+#include "block_clock.h"
 #include "chip.h"
 #include "registers.h"
 #include "usb_link.h"
@@ -16,6 +17,7 @@ static struct StreamState {
   uint32_t ring_index;
   uint32_t usb_resets;
   uint32_t last_poll;
+  struct BlockClock block_clock;
   bool sampling_ended;
   bool end_marker_queued;
   struct StreamCounters counters;
@@ -26,17 +28,22 @@ static void begin_sampler(void) {
   state.block_bytes = SAMPLER_BLOCK_BYTES;
   state.ring_blocks = SAMPLER_RING_BLOCKS;
   sampler_start(&state.settings.sampler, STREAM_RING_ADDRESS);
+  state.block_clock = block_clock_started(ticks(), sampler_block_ticks(&state.settings.sampler));
 }
 
 static bool block_is_ready(void) {
   return state.settings.source != kSourceSampler || state.counters.blocks_queued != state.counters.blocks_sampled;
 }
 
-static bool sampler_is_about_to_overwrite(void) {
-  state.counters.blocks_sampled += sampler_collect_finished_blocks();
+static enum StreamEnd collect_blocks(void) {
+  const uint32_t finished = sampler_collect_finished_blocks();
+  const bool on_time = state.block_clock.block_ticks == 0 || block_clock_on_time(&state.block_clock, ticks(), finished);
+  state.counters.most_ticks_late = (uint32_t)state.block_clock.most_ticks_late;
+  state.counters.blocks_sampled += finished;
   const uint32_t waiting = state.counters.blocks_sampled - state.counters.blocks_sent;
   if (waiting > state.counters.most_blocks_waiting) state.counters.most_blocks_waiting = waiting;
-  return waiting >= state.ring_blocks - 1;
+  if (waiting >= state.ring_blocks - 1) return kEndRingFull;
+  return on_time ? kEndNone : kEndSamplesLost;
 }
 
 static void fill_ring(void) {
@@ -96,10 +103,12 @@ void stream_pump(void) {
   if (state.counters.blocks_sent == state.counters.blocks_queued && state.counters.blocks_queued != 0) {
     ++state.counters.times_all_chains_idle;
   }
-  if (state.settings.source == kSourceSampler && !state.sampling_ended && sampler_is_about_to_overwrite()) {
-    sampler_stop();
-    state.counters.overflowed = 1;
-    state.sampling_ended = true;
+  if (state.settings.source == kSourceSampler && !state.sampling_ended) {
+    state.counters.end_reason = collect_blocks();
+    if (state.counters.end_reason != kEndNone) {
+      sampler_stop();
+      state.sampling_ended = true;
+    }
   }
   while (block_is_ready() && state.counters.blocks_queued - state.counters.blocks_sent < USB_STREAM_BLOCKS_QUEUED) {
     queue_block();

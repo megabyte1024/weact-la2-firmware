@@ -5,27 +5,26 @@
 
 #include <stdalign.h>
 
+#include "chip.h"
 #include "registers.h"
 
 enum {
   kLines = 2u,
-  kBuffersPerLine = 8u,
-  kSockets = kLines * kBuffersPerLine,
-  kSocketsPerLineStep = 4u,
-  kFirstLineEvent = 11u,
+  kSockets = 32u,
+  kFirstSocket = 4u,
 
   kGeneralRegisters = 76u,
   kSixteenBits = 0x100067u,
   kEightBits = 0x100063u,
 
-  kSocketEventFirst = 1u << 0,
-  kSocketReload = 1u << 30,
+  kDescriptorNumberMask = 0xFFFFu,
+
+  kFastestAtBoardVoltage = 380u,
 };
-static const uint32_t kSocketReady = 0x8C000000u;
+static const uint32_t kSocketOn = 1u << 31;
 
 #define UHSIF(offset) REG32(0x40038000u + (offset))
 #define UHSIF_BUS_WIDTH UHSIF(0x04u)
-#define UHSIF_EVENTS UHSIF(0x14u)
 #define UHSIF_LINE_CONTROL(line) UHSIF(0xFCu + 4u * (line))
 #define UHSIF_RUN UHSIF(0x118u)
 #define UHSIF_RUN2 UHSIF(0x11Cu)
@@ -38,7 +37,6 @@ static const uint32_t kSocketReady = 0x8C000000u;
 #define SOCKET_SIZE(socket) UHSIF(0x1004u + 0x40u * (socket))
 #define SOCKET_COUNT(socket) UHSIF(0x1008u + 0x40u * (socket))
 #define SOCKET_CONTROL(socket) UHSIF(0x100Cu + 0x40u * (socket))
-#define SOCKET_EVENTS(socket) UHSIF(0x1010u + 0x40u * (socket))
 #define SOCKET_EVENT_MASK(socket) UHSIF(0x1014u + 0x40u * (socket))
 
 struct Descriptor {
@@ -49,14 +47,11 @@ struct Descriptor {
   uint32_t unused[4];
 };
 
-static alignas(32) struct Descriptor descriptors[kSockets];
+static alignas(32) struct Descriptor descriptors[SAMPLER_RING_BLOCKS];
 
 static struct SamplerState {
   bool running;
-  uint32_t ring_address;
   uint32_t next_block;
-  uint32_t short_blocks;
-  uint32_t early_events;
 } state;
 
 static const struct {
@@ -106,36 +101,29 @@ static void fast_output(uint32_t port, uint32_t pin) {
   set_pin(port, pin, kPinOutput);
 }
 
-static uint32_t socket_of(uint32_t line, uint32_t buffer) { return line + kSocketsPerLineStep * buffer; }
-
-static uint32_t line_control_value(uint32_t line, uint32_t buffer) { return 0x80010400u | socket_of(line, buffer); }
-
-static uint32_t block_address(uint32_t block) {
-  return state.ring_address + block % SAMPLER_RING_BLOCKS * SAMPLER_BLOCK_BYTES;
+static uint32_t descriptor_number(uint32_t block) {
+  return (uint32_t)(uintptr_t)&descriptors[block % SAMPLER_RING_BLOCKS] >> 5 & kDescriptorNumberMask;
 }
 
-static uint32_t descriptor_number(const struct Descriptor* descriptor) { return (uint32_t)(uintptr_t)descriptor >> 5; }
-
-static void prepare_socket(uint32_t line, uint32_t buffer) {
-  struct Descriptor* descriptor = &descriptors[line + kLines * buffer];
-  *descriptor = (struct Descriptor){.buffer = block_address(line + kLines * buffer),
-                                    .next = descriptor_number(descriptor),
-                                    .size = 0x40000000u | SAMPLER_BLOCK_BYTES};
+static void prepare_ring(uint32_t ring_address) {
+  for (uint32_t block = 0; block < SAMPLER_RING_BLOCKS; ++block) {
+    descriptors[block] = (struct Descriptor){.buffer = ring_address + block * SAMPLER_BLOCK_BYTES,
+                                             .next = descriptor_number(block + kLines),
+                                             .size = 0x40000000u | SAMPLER_BLOCK_BYTES};
+  }
   memory_fence();
-  const uint32_t socket = socket_of(line, buffer);
-  SOCKET_DESCRIPTOR(socket) = 0x06010000u | (descriptor_number(descriptor) & 0xFFFFu);
-  SOCKET_SIZE(socket) = SAMPLER_BLOCK_BYTES;
-  SOCKET_COUNT(socket) = 0;
-  SOCKET_CONTROL(socket) = kSocketReady;
-  SOCKET_EVENT_MASK(socket) = 0xC1u;
 }
 
-static void rearm_socket(uint32_t socket, uint32_t block) {
-  descriptors[block % kSockets].buffer = block_address(block);
-  memory_fence();
+static void start_line(uint32_t line) {
+  // WHY: Line 1 needs socket 5: with other sockets it stops or loses blocks at lower sample rates.
+  const uint32_t socket = kFirstSocket + line;
+  SOCKET_DESCRIPTOR(socket) = 0x06010000u | descriptor_number(line);
+  SOCKET_SIZE(socket) = 0;
   SOCKET_COUNT(socket) = 0;
-  SOCKET_CONTROL(socket) = kSocketReady | kSocketReload;
-  SOCKET_CONTROL(socket) = kSocketReady;
+  SOCKET_EVENT_MASK(socket) = 0;
+  SOCKET_CONTROL(socket) = kSocketOn;
+  UHSIF_LINE_CONTROL(line) = 0x400u | socket;
+  UHSIF_LINE_CONTROL(line) = 0x80010400u | socket;
 }
 
 static void reset_engine(void) {
@@ -185,7 +173,13 @@ void sampler_set_input_level(uint32_t tenths_of_volt) {
   DAC_CHANNEL2_DATA = 4095u - tenths_of_volt * 4095u / SAMPLER_HIGHEST_LEVEL;
 }
 
+static bool needs_raised_voltage(const struct SamplerSettings* settings) {
+  const bool runs_from_usb_or_network_clock = settings->clock_source == kClockUsbHsPll480 || settings->clock_source == kClockEthPll500;
+  return runs_from_usb_or_network_clock || clock_megahertz() / settings->clock_divider > kFastestAtBoardVoltage;
+}
+
 void sampler_start(const struct SamplerSettings* settings, uint32_t ring_address) {
+  if (needs_raised_voltage(settings)) raise_core_voltage();
   reset_engine();
   RCC_HB_ENABLE |= kUhsifEnable;
   RCC_UHSIF_CLOCK =
@@ -207,50 +201,40 @@ void sampler_start(const struct SamplerSettings* settings, uint32_t ring_address
   UHSIF_WAVEFORM_START = 0;
   UHSIF_WAVEFORM_STEPS = 0xAAAAu;
 
-  state = (struct SamplerState){.running = true, .ring_address = ring_address};
+  state = (struct SamplerState){.running = true};
+  for (uint32_t socket = 0; socket < kSockets; ++socket) {
+    SOCKET_CONTROL(socket) = 0;
+  }
+  prepare_ring(ring_address);
   for (uint32_t line = 0; line < kLines; ++line) {
-    for (uint32_t buffer = 0; buffer < kBuffersPerLine; ++buffer) {
-      prepare_socket(line, buffer);
-    }
-    UHSIF_LINE_CONTROL(line) = 0x400u | line;
-    UHSIF_LINE_CONTROL(line) = line_control_value(line, 0);
+    start_line(line);
   }
 
   UHSIF_RUN = 1;
   UHSIF_RUN2 = 1;
-  SOCKET_EVENTS(0) = 0x1C1u;
 }
 
 void sampler_stop(void) {
   if (!state.running) return;
   state.running = false;
   reset_engine();
+  restore_core_voltage();
 }
 
 uint32_t sampler_collect_finished_blocks(void) {
   uint32_t finished = 0;
-  while (state.running) {
+  while (state.running && finished < SAMPLER_RING_BLOCKS) {
     const uint32_t line = state.next_block % kLines;
-    const uint32_t buffer = state.next_block / kLines % kBuffersPerLine;
-    if ((UHSIF_EVENTS & (1u << (kFirstLineEvent + line))) == 0) break;
-    const uint32_t socket = socket_of(line, buffer);
-    const uint32_t events = SOCKET_EVENTS(socket);
-    if ((events & ~kSocketEventFirst) == 0) {
-      if (events != 0) {
-        ++state.early_events;
-        SOCKET_EVENTS(socket) = events;
-      }
-      break;
-    }
-    UHSIF_LINE_CONTROL(line) = line_control_value(line, (buffer + 1) % kBuffersPerLine);
-    SOCKET_EVENTS(socket) = events;
-    if (SOCKET_COUNT(socket) != SAMPLER_BLOCK_BYTES) ++state.short_blocks;
-    rearm_socket(socket, state.next_block + kSockets);
+    const uint32_t being_filled = SOCKET_DESCRIPTOR(kFirstSocket + line) & kDescriptorNumberMask;
+    if (being_filled == descriptor_number(state.next_block)) break;
     ++state.next_block;
     ++finished;
   }
   return finished;
 }
 
-uint32_t sampler_short_blocks(void) { return state.short_blocks; }
-uint32_t sampler_early_events(void) { return state.early_events; }
+uint32_t sampler_block_ticks(const struct SamplerSettings* settings) {
+  const bool runs_with_ticks = settings->clock_source == kClockSystem || settings->clock_source == kClockPll;
+  const uint32_t samples = settings->sixteen_channels ? SAMPLER_BLOCK_BYTES / 2 : SAMPLER_BLOCK_BYTES;
+  return runs_with_ticks ? samples / clocks_per_tick() * settings->clock_divider : 0;
+}

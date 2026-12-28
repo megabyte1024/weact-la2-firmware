@@ -19,6 +19,16 @@ static void run_from_internal_oscillator(void) {
   wait_for(&RCC_CONFIG0, kSystemClockStatus, 0);
 }
 
+enum CoreVoltage { kSuppliedByBoard = 1, kRated = 3, kRaised = 5 };
+
+static enum CoreVoltage core_voltage;
+
+static void set_core_voltage(enum CoreVoltage voltage) {
+  const uint32_t field_shift = 4u;
+  SYSTEM_CONFIG0 = (SYSTEM_CONFIG0 & ~(7u << field_shift)) | (uint32_t)voltage << field_shift;
+  core_voltage = voltage;
+}
+
 void set_up_board_power(void) {
   const uint32_t afio_clock = 1u << 0;
   RCC_HB2_ENABLE |= afio_clock;
@@ -28,9 +38,10 @@ void set_up_board_power(void) {
   RCC_HB1_ENABLE |= kSwpmiClock | kPowerClock;
   SWPMI_OPTIONS |= 1u;
 
-  const uint32_t core_supply_fields = (7u << 4) | (7u << 14) | (7u << 17);
-  const uint32_t core_supplied_by_board = (1u << 4) | (1u << 14) | (1u << 17);
-  SYSTEM_CONFIG0 = (SYSTEM_CONFIG0 & ~core_supply_fields) | core_supplied_by_board;
+  set_core_voltage(kSuppliedByBoard);
+  const uint32_t other_supply_fields = (7u << 14) | (7u << 17);
+  const uint32_t others_supplied_by_board = (1u << 14) | (1u << 17);
+  SYSTEM_CONFIG0 = (SYSTEM_CONFIG0 & ~other_supply_fields) | others_supplied_by_board;
 
   const uint32_t io_supply_controlled_by_software = 0x0200u;
   const uint32_t io_supply_fields = 0x1C00u;
@@ -57,7 +68,20 @@ void reset_clocks(void) {
   wait_for(&RCC_CONTROL, kHseReady, kHseReady);
 }
 
+static uint32_t clocks_in_tick = 1;
+static uint32_t megahertz = 0;
+
+uint32_t clocks_per_tick(void) { return clocks_in_tick; }
+
+uint32_t clock_megahertz(void) { return megahertz; }
+
 void apply_clock_profile(const struct ClockProfile* profile) {
+  const uint32_t first_dividing_code = 8u;
+  const uint32_t core_divider =
+      profile->core_prescaler_code < first_dividing_code ? 1u : 2u << (profile->core_prescaler_code - first_dividing_code);
+  clocks_in_tick = core_divider << profile->bus_prescaler_code;
+  megahertz = clocks_in_tick * profile->bus_megahertz;
+
   run_from_internal_oscillator();
   RCC_PLL_CONFIG &= ~kSystemPllGate;
   RCC_CONTROL &= ~kPllOn;
@@ -79,6 +103,24 @@ void apply_clock_profile(const struct ClockProfile* profile) {
   const uint32_t switch_to_pll = 2u;
   RCC_CONFIG0 |= switch_to_pll;
   wait_for(&RCC_CONFIG0, kSystemClockStatus, kSystemClockIsPll);
+}
+
+static void wait_until_voltage_settles(void) {
+  const uint32_t microseconds = 1000u;
+  wait_ticks(clock_megahertz() / clocks_per_tick() * microseconds);
+}
+
+void raise_core_voltage(void) {
+  set_core_voltage(kRaised);
+  wait_until_voltage_settles();
+}
+
+void restore_core_voltage(void) {
+  if (core_voltage != kRaised) return;
+  // WHY: A direct step to the board's supply lets the voltage dip and damages data: that supply takes over too slowly.
+  set_core_voltage(kRated);
+  wait_until_voltage_settles();
+  set_core_voltage(kSuppliedByBoard);
 }
 
 void start_ticks(void) {

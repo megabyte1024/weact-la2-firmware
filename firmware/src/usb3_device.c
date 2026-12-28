@@ -264,7 +264,7 @@ static void send_ep0_packet(void) {
   memory_fence();
   state.ep0_data += bytes;
   state.ep0_bytes_left -= bytes;
-  // WHY: Accept the status stage before the last data goes out: ERDY sent as the host starts it breaks the next request.
+  // WHY: Accept the status stage before sending the last data: a later ERDY breaks the next request.
   if (state.ep0_bytes_left == 0) EP0_RECEIVE = kEp0Answer;
   EP0_TRANSMIT = kEp0Answer | bytes | (state.ep0_sequence << 16);
   EP0_TRANSMIT |= kEp0Ready;

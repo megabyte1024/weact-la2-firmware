@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 
 add_library(la2_libusb INTERFACE)
-# WHY: vcpkg's libusb has no CMake config, and MSVC has no pkg-config of its own.
 if(MSVC)
   find_path(LIBUSB_INCLUDE_DIR NAMES libusb.h PATH_SUFFIXES libusb-1.0)
   find_library(LIBUSB_LIBRARY NAMES libusb-1.0)
@@ -18,7 +17,6 @@ else()
   target_link_libraries(la2_libusb INTERFACE PkgConfig::LIBUSB)
 endif()
 if(WIN32)
-  # WHY: libusb.h includes windows.h: its min and max macros break std::min, its winsock.h clashes with winsock2.h.
   target_compile_definitions(la2_libusb INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
 

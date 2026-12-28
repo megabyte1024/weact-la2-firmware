@@ -26,6 +26,8 @@ enum CommandResult { kResultDone = 0, kResultBadCommand = 1, kResultBadArgument 
 
 enum StreamSource { kSourceOff = 0, kSourceConstant = 1, kSourceNumbered = 2, kSourceSampler = 3 };
 
-enum { kCommandHeaderBytes = 4, kOverflowedCounter = 7 };
+enum StreamEnd { kEndNone = 0, kEndRingFull = 1, kEndSamplesLost = 2 };
+
+enum { kCommandHeaderBytes = 4, kEndReasonCounter = 7 };
 
 #endif

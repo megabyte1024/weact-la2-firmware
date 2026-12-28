@@ -27,7 +27,7 @@ namespace {
 constexpr DWORD kWchControlCode = 0x223CDC;
 constexpr GUID kWchInterface = {0x5E7F6BDF, 0x1CE5, 0x4D78, {0xBB, 0xCF, 0xD2, 0x0C, 0x44, 0x32, 0x9F, 0x7D}};
 constexpr DWORD kCancelLimitMs = 2000;
-constexpr uint32_t kDriverTimeoutMs = 300'000;
+constexpr uint32_t kDriverTimeoutLongerThanOursMs = 300'000;
 
 struct WindowsDevice {
     std::wstring instance;
@@ -151,8 +151,10 @@ class WchTransfer {
     DWORD error_ = ERROR_SUCCESS;
 };
 
-// WHY: The driver still writes into the buffers of a transfer whose cancel it never finished: never free them.
-void leaveToDriver(std::unique_ptr<WchTransfer> transfer) { (void)transfer.release(); }
+void leaveToDriver(std::unique_ptr<WchTransfer> transfer) {
+    // WHY: Never free this transfer: the driver has not finished its cancel and may still write into its buffers.
+    (void)transfer.release();
+}
 
 class WchStream final : public UsbStream {
    public:
@@ -183,8 +185,7 @@ class WchStream final : public UsbStream {
     std::size_t inFlight() const override { return waiting_.size(); }
 
     void handleEvents(unsigned timeoutMs) override {
-        // WHY: Transfers of one endpoint finish in the order they were started, so only the oldest is waited for.
-        // WHY: Each transfer is taken once: at full speed the next one is always finished, and the caller would never return.
+        // WHY: Take each transfer only once: at full speed the next one is always finished, and the loop never ends.
         DWORD wait = timeoutMs;
         for (std::size_t left = waiting_.size(); left > 0 && waiting_.front()->finished(wait); --left, wait = 0) {
             auto transfer = std::move(waiting_.front());
@@ -222,9 +223,8 @@ class WchConnection final : public UsbConnection {
     WchConnection& operator=(const WchConnection&) = delete;
     ~WchConnection() override { CloseHandle(device_); }
 
-    // WHY: The driver has one timeout for all transfers: make it long, exchange() ends each transfer in time.
     std::expected<void, std::string> setUp() {
-        return exchange(wchTimeoutRequest(kDriverTimeoutMs), 0, kCancelLimitMs).transform([](const auto&) {});
+        return exchange(wchTimeoutRequest(kDriverTimeoutLongerThanOursMs), 0, kCancelLimitMs).transform([](const auto&) {});
     }
 
     std::expected<std::size_t, std::string> bulk(uint8_t endpoint, std::span<uint8_t> data,

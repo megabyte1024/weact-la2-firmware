@@ -18,6 +18,7 @@ set(target_flags -march=rv32imac_zicsr_zifencei -mabi=ilp32)
 
 add_executable(own_firmware
     src/startup.S
+    src/block_clock.c
     src/chip.c
     src/commands.c
     src/led.c
@@ -33,7 +34,6 @@ add_executable(own_firmware
 )
 set_target_properties(own_firmware PROPERTIES SUFFIX .elf LINK_DEPENDS ${linker_script})
 target_include_directories(own_firmware PRIVATE ../protocol)
-# WHY: -fshort-enums: C17 cannot name the type of an enum; without it the enums in structs take 4 bytes instead of 1.
 target_compile_options(own_firmware PRIVATE ${target_flags} -O2 -ffunction-sections -fdata-sections -ffreestanding
     -fshort-enums -Wall -Wextra -Wpedantic -Werror)
 target_link_options(own_firmware PRIVATE ${target_flags} -nostartfiles -nostdlib -Wl,--gc-sections

@@ -16,7 +16,7 @@
 #include "usb3_device.h"
 #include "usb_link.h"
 
-enum { kFirmwareVersion = 7u, kReplyBytes = 512u, kMostWords = 100u };
+enum { kFirmwareVersion = 10u, kReplyBytes = 512u, kMostWords = 100u };
 
 struct Arguments {
   const uint8_t* data;
@@ -41,8 +41,8 @@ static uint32_t word_at(const uint8_t* bytes) {
 
 static enum CommandResult set_clock(struct Arguments arguments) {
   if (arguments.size < 4) return kResultBadArgument;
-  const struct ClockProfile profile = {arguments.data[0], arguments.data[1], arguments.data[2]};
   const uint32_t bus_megahertz = arguments.data[3];
+  const struct ClockProfile profile = {arguments.data[0], arguments.data[1], arguments.data[2], arguments.data[3]};
   if (profile.pll_multiplier_code > 31 || profile.core_prescaler_code > 15 || profile.bus_prescaler_code > 2 ||
       bus_megahertz < 25 || bus_megahertz > 200) {
     return kResultBadArgument;
@@ -114,9 +114,8 @@ static void add_counters(struct Reply* reply) {
   add_word(reply, usb3_link_recoveries());
   add_word(reply, counters->blocks_sampled);
   add_word(reply, counters->most_blocks_waiting);
-  add_word(reply, counters->overflowed);
-  add_word(reply, sampler_short_blocks());
-  add_word(reply, sampler_early_events());
+  add_word(reply, counters->end_reason);
+  add_word(reply, counters->most_ticks_late);
 }
 
 void on_command(const uint8_t* command, uint32_t bytes) {

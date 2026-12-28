@@ -38,7 +38,11 @@ not work with it.
 ## Limits
 
 - USB 2.0 needs High Speed (480 Mbit/s). A port or hub that offers only Full Speed is not enough.
-- 400 MHz is close to the limit of the hardware. It works on the analyzer it was tested with; another one may not reach it.
+- 400 MHz is far above the 125 MHz that the chip's maker names for this part of the chip. While the analyzer samples at 400 MHz the
+  firmware raises the core voltage of the chip to the value the maker gives for higher performance (for up to 70 degrees Celsius around
+  the chip). The chip then gets about 20 degrees warmer than at the other rates. This was tested on one analyzer.
+- The firmware watches that no samples are missing. If some are, bitoscope reports "analyzer lost samples" and saves nothing.
+  Choose 375 MHz then: it needs no raised voltage.
 - The button has no function while the firmware runs.
 - Tested in slots 0 and 2 only.
 

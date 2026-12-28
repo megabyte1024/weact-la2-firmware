@@ -26,7 +26,6 @@ void sampler_set_input_level(uint32_t tenths_of_volt);
 void sampler_start(const struct SamplerSettings* settings, uint32_t ring_address);
 void sampler_stop(void);
 uint32_t sampler_collect_finished_blocks(void);
-uint32_t sampler_short_blocks(void);
-uint32_t sampler_early_events(void);
+uint32_t sampler_block_ticks(const struct SamplerSettings* settings);
 
 #endif

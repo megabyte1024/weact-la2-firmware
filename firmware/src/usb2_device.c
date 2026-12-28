@@ -101,8 +101,8 @@ static void answer_receive(uint32_t endpoint, uint8_t answer) {
   RECEIVE_CONTROL(endpoint) = (uint8_t)((RECEIVE_CONTROL(endpoint) & ~(kAnswerField | kDone)) | answer);
 }
 
-// WHY: Turn auto toggle off first: while it is on, the controller ignores writes to the toggle bits.
 static void restart_transmit(uint32_t endpoint) {
+  // WHY: Turn auto toggle off first: while it is on, the controller ignores writes to the toggle bits.
   TRANSMIT_AUTO_TOGGLE &= (uint16_t)~(1u << endpoint);
   TRANSMIT_CONTROL(endpoint) = kAnswerNak;
   TRANSMIT_AUTO_TOGGLE |= (uint16_t)(1u << endpoint);

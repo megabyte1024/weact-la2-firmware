@@ -87,7 +87,6 @@ static const uint32_t kSystemPllGate = 1u << 31;
 static const uint32_t kSwpmiClock = 1u << 31;
 
 static inline void memory_fence(void) {
-  // WHY: "memory" stops the compiler from moving buffer accesses past the register writes that start DMA on them.
   __asm__ volatile("fence" : : : "memory");
 }
 

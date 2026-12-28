@@ -177,12 +177,12 @@ int sample(FirmwareLink& link, double seconds, std::string_view clock, std::arra
         [&] { counters = link.run(kCommandCounters); });
     print("clock {} width {} source {} divider {}: {:.3f} MB/s for {:.2f} s, longest gap {:.2f} ms {}\n", clock, width, source,
           divider, result.megabytesPerSecond(), result.seconds, result.longestGapSeconds * 1e3,
-          result.ended ? "ENDED: ring full" : result.error);
+          result.ended ? "ENDED by analyzer" : result.error);
     if (counters) {
-        print("  queued {} sent {} idle {} longest poll {} ticks, recoveries {}, sampled {}, most waiting {}, overflowed {}, "
-              "short {}, early {}\n",
+        print("  queued {} sent {} idle {} longest poll {} ticks, recoveries {}, sampled {}, most waiting {}, end {}, "
+              "most ticks late {}\n",
               counters->at(0), counters->at(1), counters->at(2), counters->at(3), counters->at(4), counters->at(5),
-              counters->at(6), counters->at(7), counters->at(8), counters->at(9));
+              counters->at(6), counters->at(7), counters->at(8));
     } else {
         print("  {}\n", counters.error());
     }

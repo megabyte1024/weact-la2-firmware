@@ -21,7 +21,7 @@ void firmware_main(void) {
   start_watchdog();
   set_up_board_power();
   reset_clocks();
-  const struct ClockProfile core_400_bus_100 = {16, 0, 2};
+  const struct ClockProfile core_400_bus_100 = {16, 0, 2, 100};
   apply_clock_profile(&core_400_bus_100);
   start_ticks();
   sampler_set_up_inputs();
