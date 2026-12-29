@@ -102,16 +102,17 @@ static void answer_receive(uint32_t endpoint, uint8_t answer) {
 }
 
 static void restart_transmit(uint32_t endpoint) {
-  // WHY: Turn auto toggle off first: while it is on, the controller ignores writes to the toggle bits.
-  TRANSMIT_AUTO_TOGGLE &= (uint16_t)~(1u << endpoint);
+  const uint16_t toggle_bits_are_read_only_while_set = (uint16_t)(1u << endpoint);
+  TRANSMIT_AUTO_TOGGLE &= (uint16_t)~toggle_bits_are_read_only_while_set;
   TRANSMIT_CONTROL(endpoint) = kAnswerNak;
-  TRANSMIT_AUTO_TOGGLE |= (uint16_t)(1u << endpoint);
+  TRANSMIT_AUTO_TOGGLE |= toggle_bits_are_read_only_while_set;
 }
 
 static void restart_receive(uint32_t endpoint) {
-  RECEIVE_AUTO_TOGGLE &= (uint16_t)~(1u << endpoint);
+  const uint16_t toggle_bits_are_read_only_while_set = (uint16_t)(1u << endpoint);
+  RECEIVE_AUTO_TOGGLE &= (uint16_t)~toggle_bits_are_read_only_while_set;
   RECEIVE_CONTROL(endpoint) = kAnswerAck;
-  RECEIVE_AUTO_TOGGLE |= (uint16_t)(1u << endpoint);
+  RECEIVE_AUTO_TOGGLE |= toggle_bits_are_read_only_while_set;
 }
 
 static void forget_stream(void) {

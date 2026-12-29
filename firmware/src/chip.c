@@ -115,11 +115,14 @@ void raise_core_voltage(void) {
   wait_until_voltage_settles();
 }
 
-void restore_core_voltage(void) {
-  if (core_voltage != kRaised) return;
-  // WHY: A direct step to the board's supply lets the voltage dip and damages data: that supply takes over too slowly.
+static void keep_voltage_up_while_supply_of_board_takes_over(void) {
   set_core_voltage(kRated);
   wait_until_voltage_settles();
+}
+
+void restore_core_voltage(void) {
+  if (core_voltage != kRaised) return;
+  keep_voltage_up_while_supply_of_board_takes_over();
   set_core_voltage(kSuppliedByBoard);
 }
 

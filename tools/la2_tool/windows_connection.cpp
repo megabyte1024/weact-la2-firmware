@@ -151,10 +151,7 @@ class WchTransfer {
     DWORD error_ = ERROR_SUCCESS;
 };
 
-void leaveToDriver(std::unique_ptr<WchTransfer> transfer) {
-    // WHY: Never free this transfer: the driver has not finished its cancel and may still write into its buffers.
-    (void)transfer.release();
-}
+void leaveToDriverThatMayStillWriteIntoIt(std::unique_ptr<WchTransfer> transfer) { (void)transfer.release(); }
 
 class WchStream final : public UsbStream {
    public:
@@ -177,7 +174,7 @@ class WchStream final : public UsbStream {
         }
         for (auto& transfer : waiting_) {
             if (!transfer->finished(kCancelLimitMs)) {
-                leaveToDriver(std::move(transfer));
+                leaveToDriverThatMayStillWriteIntoIt(std::move(transfer));
             }
         }
     }
@@ -185,9 +182,9 @@ class WchStream final : public UsbStream {
     std::size_t inFlight() const override { return waiting_.size(); }
 
     void handleEvents(unsigned timeoutMs) override {
-        // WHY: Take each transfer only once: at full speed the next one is always finished, and the loop never ends.
         DWORD wait = timeoutMs;
-        for (std::size_t left = waiting_.size(); left > 0 && waiting_.front()->finished(wait); --left, wait = 0) {
+        std::size_t eachOnlyOnce = waiting_.size();
+        for (; eachOnlyOnce > 0 && waiting_.front()->finished(wait); --eachOnlyOnce, wait = 0) {
             auto transfer = std::move(waiting_.front());
             waiting_.erase(waiting_.begin());
             if (onReceived_(received(*transfer)) && transfer->startAgain()) {
@@ -267,7 +264,7 @@ class WchConnection final : public UsbConnection {
         if (transfer->start(std::move(request), replyBytes) && !transfer->finished(timeoutMs)) {
             transfer->cancel();
             if (!transfer->finished(kCancelLimitMs)) {
-                leaveToDriver(std::move(transfer));
+                leaveToDriverThatMayStillWriteIntoIt(std::move(transfer));
                 return std::unexpected("WCH's driver hangs: unplug analyzer and plug it in again");
             }
         }

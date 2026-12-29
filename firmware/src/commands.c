@@ -16,7 +16,7 @@
 #include "usb3_device.h"
 #include "usb_link.h"
 
-enum { kFirmwareVersion = 10u, kReplyBytes = 512u, kMostWords = 100u };
+enum { kFirmwareVersion = 11u, kReplyBytes = 512u, kMostWords = 100u };
 
 struct Arguments {
   const uint8_t* data;

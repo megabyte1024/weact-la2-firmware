@@ -5,6 +5,7 @@
 
 #include <stdalign.h>
 
+#include "block_start.h"
 #include "chip.h"
 #include "registers.h"
 
@@ -115,7 +116,7 @@ static void prepare_ring(uint32_t ring_address) {
 }
 
 static void start_line(uint32_t line) {
-  // WHY: Line 1 needs socket 5: with other sockets it stops or loses blocks at lower sample rates.
+  _Static_assert(kFirstSocket + 1u == 5u, "line 1 stops or loses blocks at lower sample rates with any other socket");
   const uint32_t socket = kFirstSocket + line;
   SOCKET_DESCRIPTOR(socket) = 0x06010000u | descriptor_number(line);
   SOCKET_SIZE(socket) = 0;
@@ -231,6 +232,13 @@ uint32_t sampler_collect_finished_blocks(void) {
     ++finished;
   }
   return finished;
+}
+
+bool sampler_block_starts_come_late(const struct SamplerSettings* settings) {
+  uint32_t megahertz = clock_megahertz();
+  if (settings->clock_source == kClockUsbHsPll480) megahertz = 480;
+  if (settings->clock_source == kClockEthPll500) megahertz = 500;
+  return block_starts_come_late(megahertz, settings->clock_divider);
 }
 
 uint32_t sampler_block_ticks(const struct SamplerSettings* settings) {

@@ -4,6 +4,7 @@
 #include "stream.h"
 
 #include "block_clock.h"
+#include "block_start.h"
 #include "chip.h"
 #include "registers.h"
 #include "usb_link.h"
@@ -18,6 +19,7 @@ static struct StreamState {
   uint32_t usb_resets;
   uint32_t last_poll;
   struct BlockClock block_clock;
+  bool block_starts_come_late;
   bool sampling_ended;
   bool end_marker_queued;
   struct StreamCounters counters;
@@ -27,20 +29,29 @@ static void begin_sampler(void) {
   state.settings.packets_per_block = SAMPLER_BLOCK_BYTES / kPacketBytes;
   state.block_bytes = SAMPLER_BLOCK_BYTES;
   state.ring_blocks = SAMPLER_RING_BLOCKS;
+  state.block_starts_come_late = sampler_block_starts_come_late(&state.settings.sampler);
+  state.ring_index = blocks_left_out(state.block_starts_come_late);
   sampler_start(&state.settings.sampler, STREAM_RING_ADDRESS);
   state.block_clock = block_clock_started(ticks(), sampler_block_ticks(&state.settings.sampler));
 }
 
 static bool block_is_ready(void) {
-  return state.settings.source != kSourceSampler || state.counters.blocks_queued != state.counters.blocks_sampled;
+  return state.settings.source != kSourceSampler ||
+         state.counters.blocks_queued != blocks_to_send(state.counters.blocks_sampled, state.block_starts_come_late);
 }
 
 static enum StreamEnd collect_blocks(void) {
   const uint32_t finished = sampler_collect_finished_blocks();
   const bool on_time = state.block_clock.block_ticks == 0 || block_clock_on_time(&state.block_clock, ticks(), finished);
   state.counters.most_ticks_late = (uint32_t)state.block_clock.most_ticks_late;
+  if (state.block_starts_come_late) {
+    put_starts_back((volatile uint32_t*)STREAM_RING_ADDRESS, state.block_bytes / 4, state.ring_blocks,
+                    state.counters.blocks_sampled, finished);
+    memory_fence();
+  }
   state.counters.blocks_sampled += finished;
-  const uint32_t waiting = state.counters.blocks_sampled - state.counters.blocks_sent;
+  const uint32_t waiting =
+      blocks_in_use(state.counters.blocks_sampled, state.counters.blocks_sent, state.block_starts_come_late);
   if (waiting > state.counters.most_blocks_waiting) state.counters.most_blocks_waiting = waiting;
   if (waiting >= state.ring_blocks - 1) return kEndRingFull;
   return on_time ? kEndNone : kEndSamplesLost;
@@ -114,7 +125,7 @@ void stream_pump(void) {
     queue_block();
   }
   if (state.sampling_ended && !state.end_marker_queued &&
-      state.counters.blocks_sent == state.counters.blocks_sampled) {
+      state.counters.blocks_sent == blocks_to_send(state.counters.blocks_sampled, state.block_starts_come_late)) {
     state.end_marker_queued = true;
     usb()->queue_stream_end();
   }

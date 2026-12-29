@@ -23,12 +23,10 @@ add_subdirectory(tools/la2_tool)
 
 include(cmake/BitoscopeOwnTargetWarnings.cmake)
 
+cmake_language(DEFER CALL bitoscope_enable_warnings_on_own_targets "${CMAKE_SOURCE_DIR}")
+cmake_language(DEFER CALL bitoscope_optimize_own_targets "${CMAKE_SOURCE_DIR}")
+
 if(EXISTS "${CMAKE_SOURCE_DIR}/private/CMakeLists.txt")
-  # WHY: Here, not in the subdirectory: ctest looks for its test file in the top build directory.
   enable_testing()
   add_subdirectory(private)
 endif()
-
-# WHY: Last, after every add_subdirectory: a target added below this line would get no warnings or optimization.
-bitoscope_enable_warnings_on_own_targets("${CMAKE_SOURCE_DIR}")
-bitoscope_optimize_own_targets("${CMAKE_SOURCE_DIR}")

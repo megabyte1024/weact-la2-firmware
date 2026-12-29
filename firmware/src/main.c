@@ -15,10 +15,13 @@ NO_RETURN void firmware_main(void);
 
 void on_trap(void) { restart_into(kBootBootloader); }
 
-void firmware_main(void) {
-  // WHY: Request the bootloader first: a hang then ends there through the watchdog, not in this firmware again.
+static void let_any_hang_from_now_on_end_in_bootloader(void) {
   request_after_reset(kBootBootloader);
   start_watchdog();
+}
+
+void firmware_main(void) {
+  let_any_hang_from_now_on_end_in_bootloader();
   set_up_board_power();
   reset_clocks();
   const struct ClockProfile core_400_bus_100 = {16, 0, 2, 100};

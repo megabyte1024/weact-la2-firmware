@@ -258,14 +258,15 @@ static void poll_link(void) {
   }
 }
 
+static void accept_status_stage_that_follows_last_data(void) { EP0_RECEIVE = kEp0Answer; }
+
 static void send_ep0_packet(void) {
   const uint32_t bytes = smaller(state.ep0_bytes_left, kEp0PacketBytes);
   memcpy(ep0_buffer, state.ep0_data, bytes);
   memory_fence();
   state.ep0_data += bytes;
   state.ep0_bytes_left -= bytes;
-  // WHY: Accept the status stage before sending the last data: a later ERDY breaks the next request.
-  if (state.ep0_bytes_left == 0) EP0_RECEIVE = kEp0Answer;
+  if (state.ep0_bytes_left == 0) accept_status_stage_that_follows_last_data();
   EP0_TRANSMIT = kEp0Answer | bytes | (state.ep0_sequence << 16);
   EP0_TRANSMIT |= kEp0Ready;
   state.ep0_sequence = (state.ep0_sequence + 1) & 0x1Fu;

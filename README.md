@@ -27,7 +27,8 @@ These are the rates over USB 3. With a USB 2.0 cable or port the analyzer works 
 ## LED
 
 The LED shows the levels of the inputs: every input has its own color, and the colors of all inputs that are high are mixed.
-Dark yellow means that all inputs are low. The LED is steady when the analyzer is idle and breathes during a capture.
+Dark yellow means that all inputs are low. The LED is steady when the analyzer is idle and breathes during a capture. The
+command-line tool sets its brightness (see "Command-line tool").
 
 ## Host software
 
@@ -154,7 +155,9 @@ The build makes the file to install:
 
 ### Command-line tool
 
-The tool is optional. It starts another slot of the analyzer without its button.
+The tool is optional. It starts another slot of the analyzer without its button (see "Back to WeAct firmware") and sets the
+brightness of the LED: `la2_tool brightness 50` for 50 % (0 to 100, 0 is off). After a restart of the analyzer it is 20 %
+again.
 
 Linux:
 
@@ -195,8 +198,8 @@ cmake --build build --config Release
 - Instead of the script: WeAct's firmware upgrade tool,
   [CH32H417_LogicAnalyzer_Upgrade](https://github.com/WeActStudio/CH32H417_LogicAnalyzer_Upgrade/releases), or
   U3LogicAnalyzer (Help > FW Update). **Neither has been tried with this firmware yet.** With these, start the bootloader
-  first (see "Start the bootloader with the button"), then write the image to the address of its slot (see "Before you
-  start").
+  first (see "Start the bootloader with the button", or run `la2_flash.py --bootloader`), then write the image to the address
+  of its slot (see "Before you start").
 
 ### Windows drivers
 
@@ -224,8 +227,9 @@ then `sudo udevadm control --reload` and replug the analyzer.
 python3 third_party/weact-la2-flash/la2_flash.py --slot 0 build-firmware/own_firmware_slot0.bin
 ```
 
-For another slot name it with `--slot` and give the image built for it. The script starts the bootloader by itself; if it
-cannot, start it with the button. The analyzer starts this slot from now on, also after it was unplugged.
+For another slot name it with `--slot` and give the image built for it; without `--slot` the script takes slot 1. Connect
+only one analyzer. The script starts the bootloader by itself; if it cannot, start it with the button. The analyzer starts
+this slot from now on, also after it was unplugged.
 
 Then list the analyzer and capture:
 

@@ -44,8 +44,8 @@ static void send(struct LedColor color) {
   const uint32_t setup = to_peripheral | next_memory_address | half_words;
   const uint16_t preload_period = 1u << 7;
   const uint16_t running = 1u << 0;
-  // WHY: Start DMA with the timer stopped: started right at the end of a period, it sends the first bit twice.
-  TIMER_CONTROL = preload_period;
+  const uint16_t stopped_so_that_first_bit_is_sent_once = preload_period;
+  TIMER_CONTROL = stopped_so_that_first_bit_is_sent_once;
   TIMER_COUNT = 0;
   DMA_CONTROL = setup;
   led_waveform(color, state.ticks_per_microsecond, waveform);
@@ -66,13 +66,12 @@ void led_start(uint32_t bus_ticks_per_microsecond) {
   RCC_HB1_ENABLE |= kTimer5Clock;
 
   const uint16_t channel2_pwm_with_preload = (6u << 12) | (1u << 11);
-  const uint16_t channel2_on_active_low = (1u << 4) | (1u << 5);
+  const uint16_t channel2_on_active_low_as_board_needs = (1u << 4) | (1u << 5);
   const uint16_t request_at_update = 1u << 8;
   TIMER_ACTIVE_TICKS = 0;
   TIMER_LAST_TICK = (uint16_t)(led_period_ticks(bus_ticks_per_microsecond) - 1u);
   TIMER_OUTPUT_MODE = channel2_pwm_with_preload;
-  // WHY: Active low, as in WeAct's example for this board, although the data input of a WS2812 is active high.
-  TIMER_OUTPUT_ENABLE = channel2_on_active_low;
+  TIMER_OUTPUT_ENABLE = channel2_on_active_low_as_board_needs;
   TIMER_DMA_ENABLE = request_at_update;
 
   const uint32_t timer5_update = 29u;

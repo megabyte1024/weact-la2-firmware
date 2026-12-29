@@ -3,11 +3,12 @@
  */
 ENTRY(_start)
 
+restart_request_that_bootloader_reads = 16;
+
 MEMORY
 {
     SLOT (rx) : ORIGIN = 0x6000 + firmware_slot * 304K, LENGTH = 304K
-    /* WHY: The last 16 bytes of SRAM stay out: the bootloader reads its restart request there after a reset. */
-    CODE (rwx) : ORIGIN = 0x20178000, LENGTH = 32K - 16
+    CODE (rwx) : ORIGIN = 0x20178000, LENGTH = 32K - restart_request_that_bootloader_reads
 }
 
 SECTIONS

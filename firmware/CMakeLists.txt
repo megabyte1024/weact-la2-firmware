@@ -19,6 +19,7 @@ set(target_flags -march=rv32imac_zicsr_zifencei -mabi=ilp32)
 add_executable(own_firmware
     src/startup.S
     src/block_clock.c
+    src/block_start.c
     src/chip.c
     src/commands.c
     src/led.c
